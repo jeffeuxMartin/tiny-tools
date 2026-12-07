@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Symbol Match · 手畫字元比對器</title>
+<style>
+:root{--bg:#10151e;--panel:#19212c;--panel2:#202b38;--edge:#384552;--ink:#f2f1e8;--muted:#9eacba;--gold:#f6cf8a;--canvas:#faf8f1}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -100px,#2b3640 0,transparent 65%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;line-height:1.45}
+main{max-width:1020px;margin:auto;padding:27px 17px 48px}
+.eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);font-weight:800}
+h1{font-size:clamp(1.4rem,4vw,2.2rem);font-weight:750;margin:5px 0 8px;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:14px;max-width:720px;margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:17px}
+.split{display:grid;grid-template-columns:minmax(275px,360px) minmax(300px,1fr);gap:16px;align-items:stretch}
+h2{font-size:15px;margin:0 0 12px;font-weight:750;letter-spacing:.01em}
+.pill{display:inline-block;background:#35414b;border-radius:22px;font-size:11px;color:#e6e6dc;padding:4px 9px;font-weight:650}
+.draw-wrap{width:100%;max-width:360px;aspect-ratio:1;position:relative;overflow:hidden;border-radius:12px;background:var(--canvas);border:1px solid #a7a6a0;touch-action:none;user-select:none;-webkit-user-select:none}
+.draw-wrap:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background:linear-gradient(to right,transparent calc(50% - .5px),#596574 calc(50% - .5px),#596574 calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(to bottom,transparent calc(50% - .5px),#596574 calc(50% - .5px),#596574 calc(50% + .5px),transparent calc(50% + .5px));}
+#draw{width:100%;height:100%;display:block;touch-action:none;position:relative;cursor:crosshair}
+.tools{display:flex;align-items:center;gap:9px;margin:11px 0 0;flex-wrap:wrap}
+button,.filebtn{background:var(--panel2);border:1px solid #465462;color:var(--ink);border-radius:10px;padding:9px 13px;min-height:40px;font:600 13px system-ui;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}
+button:hover:not(:disabled),.filebtn:hover{border-color:var(--gold)}
+button.primary{background:var(--gold);border-color:var(--gold);color:#221c13}
+.filebtn{display:inline-flex;align-items:center;justify-content:center}
+.filebtn input{display:none}
+.small{font-size:12px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted);margin-top:9px}
+#candidates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.candidate{padding:9px 5px 8px;min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:1px solid #48535e;border-radius:12px;background:var(--panel2);overflow:hidden;gap:3px}
+.candidate .rank{font-size:10px;color:var(--muted);letter-spacing:.05em}
+.candidate .glyph{height:44px;max-width:100%;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:39px;line-height:1;color:#f4eddd}
+.candidate .labeltext{font-size:13px;color:#f7e0b0;line-height:1.2;overflow-wrap:anywhere;word-break:break-word}
+.candidate .score{font-size:10px;color:var(--muted);line-height:1.3;white-space:nowrap}
+.candidate:first-child{border-color:#a9935a}
+.no-match{grid-column:1/-1;border:1px dashed #465462;border-radius:12px;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px;color:var(--muted);font-size:13px}
+.stat{margin:11px 0 0;font-size:12px;color:var(--muted)}
+.sequence{min-height:56px;padding:14px;background:#101823;border-radius:10px;border:1px solid #40505d;font-size:24px;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-all;letter-spacing:.03em}
+.sequence.empty{color:#768693;font-size:13px;display:flex;align-items:center}
+.section-gap{margin-top:17px}
+.sequence-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.settings{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{font-size:12px;color:#d4deea;display:block;margin-bottom:6px;font-weight:650}
+select,textarea,input[type=text]{color:var(--ink);background:#101823;border:1px solid #465462;border-radius:10px;padding:10px 11px;font:13px/1.5 system-ui,"Noto Sans TC",sans-serif;width:100%}
+select{min-height:41px}
+textarea{resize:vertical;min-height:115px;font-size:15px}
+.filebtn{font-size:12px;min-height:40px;white-space:nowrap}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#loadstatus{font-size:12px;color:var(--muted);margin:9px 0 0;min-height:18px}
+#references{display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow:auto;padding:8px 0}
+.refchip{background:#101823;border:1px solid #374655;border-radius:7px;min-width:42px;padding:7px 5px;display:flex;align-items:center;flex-direction:column;gap:4px}
+.refchip .refglyph{font-size:26px;height:34px;line-height:1.2;display:block}
+.refchip .reflabel{font-size:11px;color:var(--muted)}
+footer{font-size:11px;color:#91a0ae;margin-top:18px;line-height:1.6}a{color:#d8bc81}
+@media(max-width:720px){main{padding:17px 11px 30px}.split{grid-template-columns:1fr}.draw-wrap{max-width:400px;margin:auto}.settings{grid-template-columns:1fr}.panel{padding:13px}#candidates{gap:5px}.candidate{padding:7px 3px}.candidate .glyph{font-size:31px}.candidate .score{font-size:9px}}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Hand-guided recognition · No neural network</div>
+<h1>手畫字元比對器</h1>
+<p class="sub">一格一個符號。你負責抄寫；程式只把畫布當成一張影像，與<b>你指定的候選集合</b>比對，列出最接近的 5 個候選。點選候選後，自動清空畫布並接續下一格。</p>
+<div class="split">
+ <section class="panel">
+  <h2>01 · 畫下一個 token <span class="pill">單字元</span></h2>
+  <div class="draw-wrap"><canvas id="draw" width="360" height="360" aria-label="在此畫一個符號"></canvas></div>
+  <div class="tools"><button id="recognize" class="primary" type="button">比對圖像</button><button id="clear" type="button">清空畫布</button><span class="small">畫完一筆也會自動比對</span></div>
+  <div class="hint">畫得不必跟字體一模一樣；只使用最後形成的像素影像，不分析筆順、速度或書寫次數。</div>
+ </section>
+ <section class="panel">
+  <h2>02 · 候選排名 <span id="countbadge" class="pill">0 templates</span></h2>
+  <div id="candidates"><div class="no-match">請先載入字體，然後在左側畫出一個符號。</div></div>
+  <p class="stat" id="rankingnote">候選百分比是影像相似度分數，不是機率。</p>
+  <div class="section-gap"><h2>03 · 已確認的 token sequence</h2><div id="sequence" class="sequence empty">尚未選擇字元</div>
+  <div class="sequence-tools"><button id="undo">撤銷上一個</button><button id="copy">複製序列</button><button id="save">儲存 TXT</button><button id="reset">重設序列</button></div></div>
+ </section>
+</div>
+<div class="settings">
+ <section class="panel">
+  <h2>字體來源</h2>
+  <label for="fontmode">比對用的參考字體</label>
+  <select id="fontmode"><option value="naraku">奈落文字 · Naraku_moji（線上載入）</option><option value="ooana">大穴文字 · ooana（線上載入）</option><option value="system">系統字體（一般字母、符號）</option></select>
+  <div class="row" style="margin-top:10px"><label class="filebtn">載入本機字體 TTF / OTF <input id="fontfile" type="file" accept=".ttf,.otf,.woff,.woff2,font/*"></label><button id="retry" type="button">重新載入</button></div>
+  <p id="loadstatus" aria-live="polite">準備載入字體…</p>
+  <p class="small">自訂字體讀取在本機瀏覽器完成。若網路上的字體無法載入，可從原始專案下載並手動匯入。</p>
+ </section>
+ <section class="panel">
+  <h2>候選字元集合</h2>
+  <label for="alphabet">只會比對這裡列出的字元；不會搜尋整個 Unicode</label>
+  <textarea id="alphabet" spellcheck="false">あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん</textarea>
+  <div class="tools"><button id="apply" class="primary">更新候選集合</button><button id="latin">範例：A–Z</button><button id="kana">範例：假名</button></div>
+  <p class="hint">連續輸入單字元即可；多字元 token 請每行一個。亦可使用 <code>輸出標籤|字體字元</code>，例如 <code>A|あ</code>。</p>
+ </section>
+</div>
+<section class="panel section-gap">
+ <h2>目前的參考字形 <span id="referencecount" class="small"></span></h2>
+ <div id="references"></div>
+</section>
+<footer>辨識方法：將你畫的 bitmap 與字體渲染的 bitmap，各自等比例縮放、置中，再計算雙向像素距離（chamfer distance）並排名。<b>不需要 OCR、文字分割、去背、神經網路或語言模型。</b><br>奈落文字／大穴文字為第三方非官方粉絲字體；本頁不內嵌或重新散布字體。原字體與使用條款：<a href="https://github.com/frozenpandaman/abyss" target="_blank" rel="noopener noreferrer">frozenpandaman/abyss</a>。各字體的授權限制請以原作者說明為準。</footer>
+</main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('draw'),pen=canvas.getContext('2d',{willReadFrequently:true});
+const N=64, NR=N*N;
+const DEFAULT_KANA='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+const FONT_URLS={naraku:'https://raw.githubusercontent.com/frozenpandaman/abyss/master/Naraku_moji/Naraku_moji.ttf',ooana:'https://raw.githubusercontent.com/frozenpandaman/abyss/master/ooana/ooana_font.ttf'};
+let fontFamily='sans-serif',fontReady=false,items=[],templates=[],sequence=[],recognitionBusy=false,hasInk=false,loadingSerial=0;
+let drawing=false,lastX=0,lastY=0;
+pen.strokeStyle='#141a23';pen.fillStyle='#141a23';pen.lineWidth=13;pen.lineCap='round';pen.lineJoin='round';
+function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}
+function paintStart(e){if(!fontReady)return; e.preventDefault();const [x,y]=point(e);drawing=true;lastX=x;lastY=y;canvas.setPointerCapture(e.pointerId);pen.beginPath();pen.arc(x,y,pen.lineWidth/2,0,Math.PI*2);pen.fill();hasInk=true;}
+function paintMove(e){if(!drawing)return;e.preventDefault();const [x,y]=point(e);pen.beginPath();pen.moveTo(lastX,lastY);pen.lineTo(x,y);pen.stroke();lastX=x;lastY=y;}
+function paintEnd(){if(!drawing)return;drawing=false;if(hasInk)recognize();}
+canvas.addEventListener('pointerdown',paintStart);canvas.addEventListener('pointermove',paintMove);canvas.addEventListener('pointerup',paintEnd);canvas.addEventListener('pointercancel',paintEnd);
+function clearDraw(){pen.clearRect(0,0,canvas.width,canvas.height);hasInk=false;showPlaceholder('在左側畫一個符號，完成一筆就會顯示候選。');}
+function showPlaceholder(txt){$('candidates').replaceChildren();const d=document.createElement('div');d.className='no-match';d.textContent=txt;$('candidates').appendChild(d)}
+function getEntries(raw){
+ const txt=raw.trim();if(!txt)return [];
+ let parts;
+ if(txt.includes('\n')||txt.includes('|')||/[ \t]/.test(txt))parts=txt.split(/\r?\n|[\t ]+/u).filter(Boolean);
+ else parts=(typeof Intl!=='undefined'&&Intl.Segmenter)?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(txt)].map(x=>x.segment):Array.from(txt);
+ const result=[],seen=new Set();
+ for(const p of parts){const a=p.split('|');const label=(a[0]||'').trim(),glyph=(a.length>1?a.slice(1).join('|'):label).trim();if(!label||!glyph||seen.has(label+'\u0000'+glyph))continue;seen.add(label+'\u0000'+glyph);result.push({label,glyph});if(result.length>=300)break}
+ return result;
+}
+function makeScratch(size=256){const c=document.createElement('canvas');c.width=size;c.height=size;return c}
+// 把透明底 bitmap 裁切到墨跡範圍，再等比例置中。這不是 OCR segmentation：輸入本來就只有一字。
+function normalizeCanvas(src){
+ const w=src.width,h=src.height,ctx=src.getContext('2d',{willReadFrequently:true}),rgba=ctx.getImageData(0,0,w,h).data;
+ let minx=w,miny=h,maxx=-1,maxy=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(rgba[i+3]>45){if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;}}
+ if(maxx<minx)return null;
+ let iw=maxx-minx+1,ih=maxy-miny+1,scale=49/Math.max(iw,ih),nw=Math.max(1,iw*scale),nh=Math.max(1,ih*scale);
+ const d=makeScratch(N),dc=d.getContext('2d',{willReadFrequently:true});dc.imageSmoothingEnabled=true;dc.drawImage(src,minx,miny,iw,ih,(N-nw)/2,(N-nh)/2,nw,nh);
+ const pd=dc.getImageData(0,0,N,N).data,mask=new Uint8Array(NR);let count=0;
+ for(let i=0;i<NR;i++){if(pd[i*4+3]>63){mask[i]=1;count++}}
+ if(!count)return null;return {mask,count,dist:distanceMap(mask)};
+}
+function distanceMap(mask){
+ const dist=new Float32Array(NR);for(let i=0;i<NR;i++)dist[i]=mask[i]?0:999;
+ const diag=1.41421356237;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const i=y*N+x;if(x)dist[i]=Math.min(dist[i],dist[i-1]+1);
+  if(y){dist[i]=Math.min(dist[i],dist[i-N]+1);if(x)dist[i]=Math.min(dist[i],dist[i-N-1]+diag);if(x<N-1)dist[i]=Math.min(dist[i],dist[i-N+1]+diag)}
+ }
+ for(let y=N-1;y>=0;y--)for(let x=N-1;x>=0;x--){
+  const i=y*N+x;if(x<N-1)dist[i]=Math.min(dist[i],dist[i+1]+1);
+  if(y<N-1){dist[i]=Math.min(dist[i],dist[i+N]+1);if(x)dist[i]=Math.min(dist[i],dist[i+N-1]+diag);if(x<N-1)dist[i]=Math.min(dist[i],dist[i+N+1]+diag)}
+ }return dist;
+}
+function makeGlyphBitmap(glyph){
+ const c=makeScratch(320),ctx=c.getContext('2d');
+ ctx.clearRect(0,0,320,320);ctx.fillStyle='#141a23';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`235px "${fontFamily}", sans-serif`;ctx.fillText(glyph,160,160);
+ return normalizeCanvas(c);
+}
+function scoreDistance(a,b){
+ let d1=0,d2=0;for(let i=0;i<NR;i++){if(a.mask[i])d1+=Math.min(12,b.dist[i]);if(b.mask[i])d2+=Math.min(12,a.dist[i])}
+ const dist=(d1/a.count+d2/b.count)*.5;
+ // 雙向 Chamfer，墨跡寬度差異只作輕微懲罰。不是 calibrated probability。
+ const widthPenalty=Math.min(.12,Math.abs(Math.log(a.count/b.count))*.05);
+ const score=Math.max(0,100*Math.exp(-dist/4.6)*(1-widthPenalty));
+ return score;
+}
+function rebuild(){
+ items=getEntries($('alphabet').value);templates=[];
+ if(!fontReady){$('countbadge').textContent='尚未載入';$('referencecount').textContent='';$('references').replaceChildren();showPlaceholder('請先載入字體');return}
+ for(const entry of items){const normalized=makeGlyphBitmap(entry.glyph);if(normalized)templates.push({...entry,normalized})}
+ $('countbadge').textContent=`${templates.length} templates`;$('referencecount').textContent=`(${templates.length})`;
+ const container=$('references');container.replaceChildren();const frag=document.createDocumentFragment();
+ for(const it of templates){const ch=document.createElement('div');ch.className='refchip';const g=document.createElement('span');g.className='refglyph';g.style.fontFamily=`"${fontFamily}", sans-serif`;g.textContent=it.glyph;const l=document.createElement('span');l.className='reflabel';l.textContent=it.label;ch.append(g,l);frag.appendChild(ch)}container.appendChild(frag);
+ if(hasInk)recognize();else showPlaceholder(`目前可比對 ${templates.length} 個參考字元。請在左側畫圖。`);
+}
+function recognize(){
+ if(!fontReady||!templates.length){showPlaceholder('請先載入字體並設定候選集合');return}if(!hasInk){showPlaceholder('尚未畫出符號');return}
+ const input=normalizeCanvas(canvas);if(!input){showPlaceholder('畫布是空白的');return}
+ const ranked=templates.map(t=>({...t,similarity:scoreDistance(input,t.normalized)})).sort((a,b)=>b.similarity-a.similarity).slice(0,5);
+ const holder=$('candidates');holder.replaceChildren();for(let i=0;i<ranked.length;i++){
+  const t=ranked[i];const b=document.createElement('button');b.className='candidate';b.type='button';b.title=`選擇 ${t.label}（參考字元：${t.glyph}）`;
+  const rank=document.createElement('span');rank.className='rank';rank.textContent=`#${i+1}`;
+  const glyph=document.createElement('span');glyph.className='glyph';glyph.textContent=t.glyph;glyph.style.fontFamily=`"${fontFamily}", sans-serif`;
+  const name=document.createElement('span');name.className='labeltext';name.textContent=t.label;
+  const score=document.createElement('span');score.className='score';score.textContent=`相似 ${t.similarity.toFixed(0)}%`;
+  b.append(rank,glyph,name,score);b.addEventListener('click',()=>{sequence.push({label:t.label,glyph:t.glyph});updateSequence();clearDraw()});holder.appendChild(b)
+ }
+}
+function updateSequence(){const text=sequence.map(i=>i.label).join(''),box=$('sequence');box.textContent=text||'尚未選擇字元';box.classList.toggle('empty',!text)}
+async function loadFont(mode,file=null){
+ const ticket=++loadingSerial;fontReady=false;$('recognize').disabled=true;$('loadstatus').textContent='正在載入字體…';
+ if(mode==='system'&&!file){fontFamily='system-ui';fontReady=true;$('loadstatus').textContent='已切換系統字體。';rebuild();$('recognize').disabled=false;return}
+ try{
+  const url=file?URL.createObjectURL(file):FONT_URLS[mode];const fname='SymbolRef'+ticket;
+  const face=new FontFace(fname,`url("${url}")`);await face.load();document.fonts.add(face);
+  if(file)URL.revokeObjectURL(url);if(ticket!==loadingSerial)return;
+  fontFamily=fname;fontReady=true;$('loadstatus').textContent=file?`已載入本機字體：${file.name}`:`已載入 ${mode==='naraku'?'奈落文字':'大穴文字'}。`;
+  rebuild();$('recognize').disabled=false;
+ }catch(err){if(ticket!==loadingSerial)return;$('loadstatus').textContent='字體載入失敗。請下載 TTF/OTF 後按「載入本機字體」，或選擇系統字體。';showPlaceholder('字體尚未載入，避免拿錯誤的字形做比對。');}
+}
+$('recognize').addEventListener('click',recognize);$('clear').addEventListener('click',clearDraw);
+$('undo').addEventListener('click',()=>{sequence.pop();updateSequence()});$('reset').addEventListener('click',()=>{if(sequence.length&&!confirm('確定清空已確認的序列？'))return;sequence=[];updateSequence()});
+$('copy').addEventListener('click',async()=>{const s=sequence.map(x=>x.label).join('');if(!s)return;try{await navigator.clipboard.writeText(s);$('copy').textContent='已複製';setTimeout(()=>$('copy').textContent='複製序列',1200)}catch{prompt('請複製下方文字',s)}});
+$('save').addEventListener('click',()=>{const txt=sequence.map(x=>x.label).join('');const link=document.createElement('a'),url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.href=url;link.download='symbol-sequence.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+$('fontmode').addEventListener('change',()=>loadFont($('fontmode').value));$('fontfile').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)loadFont('custom',f)});
+$('retry').addEventListener('click',()=>loadFont($('fontmode').value));$('apply').addEventListener('click',rebuild);
+$('latin').addEventListener('click',()=>{$('alphabet').value='ABCDEFGHIJKLMNOPQRSTUVWXYZ';rebuild()});$('kana').addEventListener('click',()=>{$('alphabet').value=DEFAULT_KANA;rebuild()});
+loadFont('naraku');
+})();
+</script>
+</body>
+</html>
