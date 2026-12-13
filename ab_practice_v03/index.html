@@ -14,7 +14,16 @@
 </main><script>
 'use strict';
 const $=id=>document.getElementById(id), S={id:'',a:0,b:5,rest:3,rate:1,rewind:true};
-let player=null, api=false, ready=false, pending='', duration=0, phase='idle', rounds=0, restStart=0, pausedRest=0, seekStarted=0, seekTarget=0, sawPlay=false, dragging=false, rates=[.90,.91,.92,.93,.94,.95,.96,.97,.98,.99,1], availableRates=[], lastActual=1, mediaReady=false, loadingTimer=0;
+let player=null, api=false, ready=false, pending='', duration=0, phase='idle', rounds=0, restStart=0, pausedRest=0, seekStarted=0, seekTarget=0, sawPlay=false, dragging=false, availableRates=[], lastActual=1, mediaReady=false, loadingTimer=0;
+const defaultRates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+const customRates = [...new Set(
+    (new URLSearchParams(location.search).get('rates') || '')
+        .split(',')
+        .map(Number)
+        .filter(r => Number.isFinite(r) && r > 0)
+)];
+let rates = customRates.length ? customRates : defaultRates
 try{const saved=JSON.parse(localStorage.getItem('ab-practice-v1')||'null');if(saved){for(const k of Object.keys(S))if(saved[k]!==undefined)S[k]=saved[k]}}catch(e){}
 if(!rates.includes(S.rate))S.rate=rates.reduce((a,b)=>Math.abs(b-S.rate)<Math.abs(a-S.rate)?b:a,1);
 function save(){try{localStorage.setItem('ab-practice-v1',JSON.stringify(S))}catch(e){}}
